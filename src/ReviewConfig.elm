@@ -17,6 +17,7 @@ import Exercise.ListOps
 import Exercise.LuciansLusciousLasagna
 import Exercise.MariosMarvellousLasagna
 import Exercise.MazeMaker
+import Exercise.PaolasPrestigiousPizza
 import Exercise.RolePlayingGame
 import Exercise.Secrets
 import Exercise.Sieve
@@ -65,6 +66,7 @@ ruleConfigs =
     , Exercise.GithupApi.ruleConfig
     , Exercise.Secrets.ruleConfig
     , Exercise.BirdCount.ruleConfig
+    , Exercise.PaolasPrestigiousPizza.ruleConfig
 
     -- Practice Exercises
     , Exercise.Strain.ruleConfig

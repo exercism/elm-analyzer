@@ -20,6 +20,7 @@ tests =
         , vegetarianParserDoesNotUseSymbolOrKeyword
         , vegetarianParserDoesNotUseOneOf
         , wordParserDoesNotUseChompWhileGetChompedStringMap
+        , priceTagParserDoesNotUseOtherParsers
         , ingredientsParserDoesNotUseSequence
         , pizzaParserDoesNotUseOtherParsers
         , priceParserDoesNotUseSymbol
@@ -435,6 +436,47 @@ wordParser =
 """
                 }
                     |> expectErrorUnder PaolasPrestigiousPizza.wordParserUsesChompWhileGetChompedStringMap comment "wordParser"
+        ]
+
+
+priceTagParserDoesNotUseOtherParsers : Test
+priceTagParserDoesNotUseOtherParsers =
+    let
+        comment =
+            Comment "elm.paolas-prestigious-pizza.price_tag_parser_use_other_parsers" Essential Dict.empty
+    in
+    describe "priceTagParser doesn't use wordParser and priceParser"
+        [ test "inlining priceParser" <|
+            \() ->
+                { exemplarSolution
+                    | priceTagParser = """
+priceTagParser : Parser PriceTag
+priceTagParser =
+    Parser.succeed PriceTag
+        |= wordParser
+        |. Parser.spaces
+        |. Parser.symbol "-"
+        |. Parser.spaces
+        |= Parser.int
+        |. Parser.symbol "€"
+"""
+                }
+                    |> expectErrorUnder PaolasPrestigiousPizza.priceTagParserUsesOtherParsers comment "priceTagParser"
+        , test "inlining wordParser" <|
+            \() ->
+                { exemplarSolution
+                    | priceTagParser = """
+priceTagParser : Parser PriceTag
+priceTagParser =
+    Parser.succeed PriceTag
+        |= Parser.map String.toLower (Parser.getChompedString (Parser.chompWhile Char.isAlpha))
+        |. Parser.spaces
+        |. Parser.symbol "-"
+        |. Parser.spaces
+        |= priceParser
+"""
+                }
+                    |> expectErrorUnder PaolasPrestigiousPizza.priceTagParserUsesOtherParsers comment "priceTagParser"
         ]
 
 

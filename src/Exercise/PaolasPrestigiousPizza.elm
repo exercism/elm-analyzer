@@ -3,6 +3,7 @@ module Exercise.PaolasPrestigiousPizza exposing
     , pizzaParserUsesOtherParsers
     , priceParserUsesInt
     , priceParserUsesSymbol
+    , priceTagParserUsesOtherParsers
     , ruleConfig
     , vegetarianParserUsesOneOf
     , vegetarianParserUsesSymbolOrKeyword
@@ -28,6 +29,8 @@ ruleConfig =
             (Comment "elm.paolas-prestigious-pizza.vegetarian_parser_use_one_of" Essential Dict.empty)
         , CustomRule wordParserUsesChompWhileGetChompedStringMap
             (Comment "elm.paolas-prestigious-pizza.word_parser_use_chomp_while_get_chomped_string_map" Essential Dict.empty)
+        , CustomRule priceTagParserUsesOtherParsers
+            (Comment "elm.paolas-prestigious-pizza.price_tag_parser_use_other_parsers" Essential Dict.empty)
         , CustomRule ingredientsParserUsesSequence
             (Comment "elm.paolas-prestigious-pizza.ingredients_parser_use_sequence" Essential Dict.empty)
         , CustomRule pizzaParserUsesOtherParsers
@@ -76,6 +79,18 @@ wordParserUsesChompWhileGetChompedStringMap =
             [ FromExternalModule [ "Parser" ] "chompWhile"
             , FromExternalModule [ "Parser" ] "getChompedString"
             , FromExternalModule [ "Parser" ] "map"
+            ]
+        , find = All
+        }
+
+
+priceTagParserUsesOtherParsers : Comment -> Rule
+priceTagParserUsesOtherParsers =
+    Analyzer.functionCalls
+        { calledFrom = TopFunction "priceTagParser"
+        , findExpressions =
+            [ FromSameModule "wordParser"
+            , FromSameModule "priceParser"
             ]
         , find = All
         }

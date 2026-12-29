@@ -1,12 +1,9 @@
 module Exercise.PaolasPrestigiousPizza exposing
-    ( ingredientsParserUsesOneIngredientParser
-    , menuParserUsesPizzaParser
-    , oneIngredientParserUsesChompWhileGetChompedStringAndThen
+    ( ingredientsParserUsesSequence
     , pizzaParserUsesOtherParsers
     , priceParserUsesInt
     , priceParserUsesSymbol
     , ruleConfig
-    , usesSequence
     , vegetarianParserUsesOneOf
     , vegetarianParserUsesSymbolOrKeyword
     , wordParserUsesChompWhileGetChompedStringMap
@@ -31,18 +28,12 @@ ruleConfig =
             (Comment "elm.paolas-prestigious-pizza.vegetarian_parser_use_one_of" Essential Dict.empty)
         , CustomRule wordParserUsesChompWhileGetChompedStringMap
             (Comment "elm.paolas-prestigious-pizza.word_parser_use_chomp_while_get_chomped_string_map" Essential Dict.empty)
-        , CustomRule ingredientsParserUsesOneIngredientParser
-            (Comment "elm.paolas-prestigious-pizza.ingredients_parser_use_one_ingredient_parser" Essential Dict.empty)
+        , CustomRule ingredientsParserUsesSequence
+            (Comment "elm.paolas-prestigious-pizza.ingredients_parser_use_sequence" Essential Dict.empty)
         , CustomRule pizzaParserUsesOtherParsers
             (Comment "elm.paolas-prestigious-pizza.pizza_parser_use_other_parsers" Essential Dict.empty)
-        , CustomRule menuParserUsesPizzaParser
-            (Comment "elm.paolas-prestigious-pizza.menu_parser_use_pizza_parser" Essential Dict.empty)
-        , CustomRule oneIngredientParserUsesChompWhileGetChompedStringAndThen
-            (Comment "elm.paolas-prestigious-pizza.one_ingredient_parser_use_chomp_while_get_chomped_string_and_then" Essential Dict.empty)
         , CustomRule priceParserUsesSymbol
             (Comment "elm.paolas-prestigious-pizza.price_parser_use_symbol" Actionable Dict.empty)
-        , CustomRule usesSequence
-            (Comment "elm.paolas-prestigious-pizza.use_sequence" Informative Dict.empty)
         ]
     }
 
@@ -90,11 +81,11 @@ wordParserUsesChompWhileGetChompedStringMap =
         }
 
 
-ingredientsParserUsesOneIngredientParser : Comment -> Rule
-ingredientsParserUsesOneIngredientParser =
+ingredientsParserUsesSequence : Comment -> Rule
+ingredientsParserUsesSequence =
     Analyzer.functionCalls
         { calledFrom = TopFunction "ingredientsParser"
-        , findExpressions = [ FromSameModule "oneIngredientParser" ]
+        , findExpressions = [ FromExternalModule [ "Parser" ] "sequence" ]
         , find = Some
         }
 
@@ -113,41 +104,10 @@ pizzaParserUsesOtherParsers =
         }
 
 
-menuParserUsesPizzaParser : Comment -> Rule
-menuParserUsesPizzaParser =
-    Analyzer.functionCalls
-        { calledFrom = TopFunction "menuParser"
-        , findExpressions = [ FromSameModule "pizzaParser" ]
-        , find = Some
-        }
-
-
-oneIngredientParserUsesChompWhileGetChompedStringAndThen : Comment -> Rule
-oneIngredientParserUsesChompWhileGetChompedStringAndThen =
-    Analyzer.functionCalls
-        { calledFrom = TopFunction "oneIngredientParser"
-        , findExpressions =
-            [ FromExternalModule [ "Parser" ] "chompWhile"
-            , FromExternalModule [ "Parser" ] "getChompedString"
-            , FromExternalModule [ "Parser" ] "andThen"
-            ]
-        , find = All
-        }
-
-
 priceParserUsesSymbol : Comment -> Rule
 priceParserUsesSymbol =
     Analyzer.functionCalls
         { calledFrom = TopFunction "priceParser"
         , findExpressions = [ FromExternalModule [ "Parser" ] "symbol" ]
-        , find = Some
-        }
-
-
-usesSequence : Comment -> Rule
-usesSequence =
-    Analyzer.functionCalls
-        { calledFrom = Anywhere
-        , findExpressions = [ FromExternalModule [ "Parser" ] "sequence" ]
         , find = Some
         }

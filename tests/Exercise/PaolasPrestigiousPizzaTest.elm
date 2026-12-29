@@ -20,12 +20,10 @@ tests =
         , vegetarianParserDoesNotUseSymbolOrKeyword
         , vegetarianParserDoesNotUseOneOf
         , wordParserDoesNotUseChompWhileGetChompedStringMap
-        , ingredientsParserDoesNotUseOneIngredientParser
+        , priceTagParserDoesNotUseOtherParsers
+        , ingredientsParserDoesNotUseSequence
         , pizzaParserDoesNotUseOtherParsers
-        , menuParserDoesNotUsePizzaParser
-        , oneIngredientParserDoesNotUseChompWhileGetChompedStringAndThen
         , priceParserDoesNotUseSymbol
-        , doesNotUseSequence
         ]
 
 
@@ -43,10 +41,9 @@ type alias Solution =
     , priceParser : String
     , vegetarianParser : String
     , wordParser : String
+    , priceTagParser : String
     , ingredientsParser : String
-    , oneIngredientParser : String
     , pizzaParser : String
-    , menuParser : String
     , helpers : String
     }
 
@@ -57,16 +54,22 @@ toModule solution =
         [ """
 module PaolasPrestigiousPizza exposing
     ( Pizza
+    , PriceTag
     , ingredientsParser
-    , menuParser
-    , oneIngredientParser
     , pizzaParser
     , priceParser
+    , priceTagParser
     , vegetarianParser
     , wordParser
     )
 """
             ++ solution.imports
+        , """
+type alias PriceTag =
+    { name : String
+    , price : Int
+    }
+"""
         , """
 type alias Pizza =
     { name : String
@@ -78,10 +81,9 @@ type alias Pizza =
         , solution.priceParser
         , solution.vegetarianParser
         , solution.wordParser
+        , solution.priceTagParser
         , solution.ingredientsParser
-        , solution.oneIngredientParser
         , solution.pizzaParser
-        , solution.menuParser
         , solution.helpers
         ]
 
@@ -112,24 +114,27 @@ wordParser =
         |> Parser.getChompedString
         |> Parser.map String.toLower
 """
+    , priceTagParser = """
+priceTagParser : Parser PriceTag
+priceTagParser =
+    Parser.succeed PriceTag
+        |= wordParser
+        |. Parser.spaces
+        |. Parser.symbol "-"
+        |. Parser.spaces
+        |= priceParser
+"""
     , ingredientsParser = """
 ingredientsParser : Parser (List String)
 ingredientsParser =
-    sequenceParser "," oneIngredientParser
-"""
-    , oneIngredientParser = """
-oneIngredientParser : Parser String
-oneIngredientParser =
-    Parser.chompWhile (\\c -> Char.isAlpha c || c == ' ')
-        |> Parser.getChompedString
-        |> Parser.andThen
-            (\\str ->
-                if String.isEmpty str then
-                    Parser.problem "empty string"
-
-                else
-                    str |> String.trim |> String.toLower |> Parser.succeed
-            )
+    Parser.sequence
+        { start = ""
+        , separator = ","
+        , end = ""
+        , spaces = Parser.spaces
+        , item = wordParser
+        , trailing = Parser.Forbidden
+        }
 """
     , pizzaParser = """
 pizzaParser : Parser Pizza
@@ -147,23 +152,7 @@ pizzaParser =
         |. Parser.spaces
         |= priceParser
 """
-    , menuParser = """
-menuParser : Parser (List Pizza)
-menuParser =
-    sequenceParser "" pizzaParser |. Parser.end
-"""
-    , helpers = """
-sequenceParser : String -> Parser a -> Parser (List a)
-sequenceParser separator itemParser =
-    Parser.sequence
-        { start = ""
-        , separator = separator
-        , end = ""
-        , spaces = Parser.spaces
-        , item = itemParser
-        , trailing = Parser.Optional
-        }
-"""
+    , helpers = ""
     }
 
 
@@ -212,13 +201,19 @@ exemplar =
 
 otherValidSolution : Test
 otherValidSolution =
-    test "should not report anything for a valid solution with exposed imports, keyword and inline sequences" <|
+    test "should not report anything for a valid solution with exposed imports, keyword and a sequence helper" <|
         \() ->
             TestHelper.expectNoErrorsForRules rules
                 """
 module PaolasPrestigiousPizza exposing (..)
 
-import Parser exposing ((|.), (|=), Parser, Trailing(..), andThen, chompWhile, end, getChompedString, int, keyword, map, oneOf, problem, sequence, spaces, succeed, symbol)
+import Parser exposing ((|.), (|=), Parser, Trailing(..), chompWhile, getChompedString, int, keyword, map, oneOf, sequence, spaces, succeed, symbol)
+
+
+type alias PriceTag =
+    { name : String
+    , price : Int
+    }
 
 
 type alias Pizza =
@@ -244,30 +239,31 @@ wordParser =
     map String.toLower (getChompedString (chompWhile Char.isAlpha))
 
 
+priceTagParser : Parser PriceTag
+priceTagParser =
+    succeed PriceTag
+        |= wordParser
+        |. spaces
+        |. symbol "-"
+        |. spaces
+        |= priceParser
+
+
 ingredientsParser : Parser (List String)
 ingredientsParser =
+    commaSeparated wordParser
+
+
+commaSeparated : Parser a -> Parser (List a)
+commaSeparated item =
     sequence
         { start = ""
         , separator = ","
         , end = ""
         , spaces = spaces
-        , item = oneIngredientParser
-        , trailing = Forbidden
+        , item = item
+        , trailing = Optional
         }
-
-
-oneIngredientParser : Parser String
-oneIngredientParser =
-    getChompedString (chompWhile (\\c -> Char.isAlpha c || c == ' '))
-        |> andThen
-            (\\str ->
-                case String.trim str of
-                    "" ->
-                        problem "empty string"
-
-                    trimmed ->
-                        succeed (String.toLower trimmed)
-            )
 
 
 pizzaParser : Parser Pizza
@@ -284,19 +280,6 @@ pizzaParser =
         |. symbol "-"
         |. spaces
         |= priceParser
-
-
-menuParser : Parser (List Pizza)
-menuParser =
-    sequence
-        { start = ""
-        , separator = ""
-        , end = ""
-        , spaces = spaces
-        , item = pizzaParser
-        , trailing = Optional
-        }
-        |. end
 """
 
 
@@ -456,22 +439,78 @@ wordParser =
         ]
 
 
-ingredientsParserDoesNotUseOneIngredientParser : Test
-ingredientsParserDoesNotUseOneIngredientParser =
+priceTagParserDoesNotUseOtherParsers : Test
+priceTagParserDoesNotUseOtherParsers =
     let
         comment =
-            Comment "elm.paolas-prestigious-pizza.ingredients_parser_use_one_ingredient_parser" Essential Dict.empty
+            Comment "elm.paolas-prestigious-pizza.price_tag_parser_use_other_parsers" Essential Dict.empty
     in
-    test "ingredientsParser doesn't use oneIngredientParser" <|
-        \() ->
-            { exemplarSolution
-                | ingredientsParser = """
+    describe "priceTagParser doesn't use wordParser and priceParser"
+        [ test "inlining priceParser" <|
+            \() ->
+                { exemplarSolution
+                    | priceTagParser = """
+priceTagParser : Parser PriceTag
+priceTagParser =
+    Parser.succeed PriceTag
+        |= wordParser
+        |. Parser.spaces
+        |. Parser.symbol "-"
+        |. Parser.spaces
+        |= Parser.int
+        |. Parser.symbol "€"
+"""
+                }
+                    |> expectErrorUnder PaolasPrestigiousPizza.priceTagParserUsesOtherParsers comment "priceTagParser"
+        , test "inlining wordParser" <|
+            \() ->
+                { exemplarSolution
+                    | priceTagParser = """
+priceTagParser : Parser PriceTag
+priceTagParser =
+    Parser.succeed PriceTag
+        |= Parser.map String.toLower (Parser.getChompedString (Parser.chompWhile Char.isAlpha))
+        |. Parser.spaces
+        |. Parser.symbol "-"
+        |. Parser.spaces
+        |= priceParser
+"""
+                }
+                    |> expectErrorUnder PaolasPrestigiousPizza.priceTagParserUsesOtherParsers comment "priceTagParser"
+        ]
+
+
+ingredientsParserDoesNotUseSequence : Test
+ingredientsParserDoesNotUseSequence =
+    let
+        comment =
+            Comment "elm.paolas-prestigious-pizza.ingredients_parser_use_sequence" Essential Dict.empty
+    in
+    describe "ingredientsParser doesn't use sequence"
+        [ test "using loop instead of sequence" <|
+            \() ->
+                { exemplarSolution
+                    | ingredientsParser = """
 ingredientsParser : Parser (List String)
 ingredientsParser =
-    sequenceParser "," wordParser
+    Parser.loop [] ingredientsHelp
 """
-            }
-                |> expectErrorUnder PaolasPrestigiousPizza.ingredientsParserUsesOneIngredientParser comment "ingredientsParser"
+                    , helpers = """
+ingredientsHelp : List String -> Parser (Parser.Step (List String) (List String))
+ingredientsHelp ingredients =
+    Parser.oneOf
+        [ Parser.succeed (\\ingredient -> Parser.Loop (ingredient :: ingredients))
+            |= wordParser
+            |. Parser.spaces
+            |. Parser.symbol ","
+            |. Parser.spaces
+        , Parser.succeed (\\ingredient -> Parser.Done (List.reverse (ingredient :: ingredients)))
+            |= wordParser
+        ]
+"""
+                }
+                    |> expectErrorUnder PaolasPrestigiousPizza.ingredientsParserUsesSequence comment "ingredientsParser"
+        ]
 
 
 pizzaParserDoesNotUseOtherParsers : Test
@@ -503,16 +542,16 @@ pizzaParser =
 """
                 }
                     |> expectErrorUnder PaolasPrestigiousPizza.pizzaParserUsesOtherParsers comment "pizzaParser"
-        , test "inlining wordParser" <|
+        , test "inlining vegetarianParser" <|
             \() ->
                 { exemplarSolution
                     | pizzaParser = """
 pizzaParser : Parser Pizza
 pizzaParser =
     Parser.succeed Pizza
-        |= Parser.map String.toLower (Parser.getChompedString (Parser.chompWhile Char.isAlpha))
+        |= wordParser
         |. Parser.spaces
-        |= vegetarianParser
+        |= Parser.oneOf [ Parser.succeed True |. Parser.symbol "(v)", Parser.succeed False ]
         |. Parser.spaces
         |. Parser.symbol ":"
         |. Parser.spaces
@@ -525,58 +564,6 @@ pizzaParser =
                 }
                     |> expectErrorUnder PaolasPrestigiousPizza.pizzaParserUsesOtherParsers comment "pizzaParser"
         ]
-
-
-menuParserDoesNotUsePizzaParser : Test
-menuParserDoesNotUsePizzaParser =
-    let
-        comment =
-            Comment "elm.paolas-prestigious-pizza.menu_parser_use_pizza_parser" Essential Dict.empty
-    in
-    test "menuParser doesn't use pizzaParser" <|
-        \() ->
-            { exemplarSolution
-                | menuParser = """
-menuParser : Parser (List Pizza)
-menuParser =
-    sequenceParser ""
-        (Parser.succeed Pizza
-            |= wordParser
-            |. Parser.spaces
-            |= vegetarianParser
-            |. Parser.spaces
-            |. Parser.symbol ":"
-            |. Parser.spaces
-            |= ingredientsParser
-            |. Parser.spaces
-            |. Parser.symbol "-"
-            |. Parser.spaces
-            |= priceParser
-        )
-        |. Parser.end
-"""
-            }
-                |> expectErrorUnder PaolasPrestigiousPizza.menuParserUsesPizzaParser comment "menuParser"
-
-
-oneIngredientParserDoesNotUseChompWhileGetChompedStringAndThen : Test
-oneIngredientParserDoesNotUseChompWhileGetChompedStringAndThen =
-    let
-        comment =
-            Comment "elm.paolas-prestigious-pizza.one_ingredient_parser_use_chomp_while_get_chomped_string_and_then" Essential Dict.empty
-    in
-    test "oneIngredientParser doesn't use andThen" <|
-        \() ->
-            { exemplarSolution
-                | oneIngredientParser = """
-oneIngredientParser : Parser String
-oneIngredientParser =
-    Parser.chompWhile (\\c -> Char.isAlpha c || c == ' ')
-        |> Parser.getChompedString
-        |> Parser.map (String.trim >> String.toLower)
-"""
-            }
-                |> expectErrorUnder PaolasPrestigiousPizza.oneIngredientParserUsesChompWhileGetChompedStringAndThen comment "oneIngredientParser"
 
 
 priceParserDoesNotUseSymbol : Test
@@ -596,35 +583,3 @@ priceParser =
 """
             }
                 |> expectErrorUnder PaolasPrestigiousPizza.priceParserUsesSymbol comment "priceParser"
-
-
-doesNotUseSequence : Test
-doesNotUseSequence =
-    let
-        comment =
-            Comment "elm.paolas-prestigious-pizza.use_sequence" Informative Dict.empty
-    in
-    test "doesn't use sequence anywhere" <|
-        \() ->
-            { exemplarSolution
-                | helpers = """
-sequenceParser : String -> Parser a -> Parser (List a)
-sequenceParser separator itemParser =
-    Parser.loop [] (sequenceHelp separator itemParser)
-
-
-sequenceHelp : String -> Parser a -> List a -> Parser (Parser.Step (List a) (List a))
-sequenceHelp separator itemParser items =
-    Parser.oneOf
-        [ Parser.succeed (\\item -> Parser.Loop (item :: items))
-            |= itemParser
-            |. Parser.spaces
-            |. Parser.symbol separator
-            |. Parser.spaces
-        , Parser.succeed (Parser.Done (List.reverse items))
-        ]
-"""
-            }
-                |> toModule
-                |> Review.Test.run (PaolasPrestigiousPizza.usesSequence comment)
-                |> Review.Test.expectGlobalErrors [ TestHelper.createExpectedGlobalError comment ]
